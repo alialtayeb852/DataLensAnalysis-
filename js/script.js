@@ -1419,7 +1419,19 @@ function quality(rows){
     else duplicateKeys.add(signature);
   });
 
-  const numericColumns=columns.filter(key=>nums(rows,key).length>0);
+  // A column is numeric when at least 80% of its non-missing
+  // values are valid numbers, avoiding false detection from one number.
+  const numericRatioThreshold=.8;
+  const numericColumns=columns.filter(key=>{
+    const observed=rows
+      .map(row=>row[key])
+      .filter(value=>!missing(value));
+    if(!observed.length)return false;
+    const validCount=observed.filter(value=>
+      Number.isFinite(Number(value))
+    ).length;
+    return validCount/observed.length>=numericRatioThreshold;
+  });
   let invalidNumeric=0;
   let numericObserved=0;
   let outlierCount=0;
