@@ -277,97 +277,110 @@ function shell(){
    CSV
    ============================================================ */
 
-function splitCSV(line){
+function parseCSV(t){
 
-  let a=[];
-  let v='';
-  let q=false;
+  t=String(t??'').replace(/^\\uFEFF/,'');
 
-  for(let i=0;i<line.length;i++){
+  const records=[];
+  let row=[];
+  let value='';
+  let inQuotes=false;
+  let atFieldStart=true;
 
-    let c=line[i];
+  for(let i=0;i<t.length;i++){
 
-    if(c==='"'){
+    const c=t[i];
 
-      if(q&&line[i+1]==='"'){
-        v+='"';
-        i++
+    if(inQuotes){
+
+      if(c==='"'){
+
+        if(t[i+1]==='"'){
+          value+='"';
+          i++;
+        }else{
+          inQuotes=false;
+        }
+
       }else{
-        q=!q
+        value+=c;
       }
 
-    }else if(c===','&&!q){
+      continue;
+    }
 
-      a.push(v.trim());
-      v='';
+    if(c==='"'&&atFieldStart){
+      inQuotes=true;
+      atFieldStart=false;
+    }else if(c===','){
+      row.push(value);
+      value='';
+      atFieldStart=true;
+    }else if(c==='\\n'||c==='\\r'){
+
+      row.push(value);
+      records.push(row);
+      row=[];
+      value='';
+      atFieldStart=true;
+
+      if(c==='\\r'&&t[i+1]==='\\n')i++;
 
     }else{
-
-      v+=c
+      value+=c;
+      atFieldStart=false;
     }
   }
 
-  a.push(v.trim());
-
-  return a
-}
-
-
-function parseCSV(t){
-
-  t=String(t||'')
-    .replace(/^\uFEFF/,'')
-    .replace(/\r/g,'');
-
-  let lines=t
-    .split('\n')
-    .filter(x=>x.trim());
-
-  if(lines.length<2){
-    throw Error(
-      'ملف CSV لا يحتوي على بيانات كافية.'
-    )
+  if(inQuotes){
+    throw Error('ملف CSV يحتوي على حقل مقتبس لم يتم إغلاقه.');
   }
 
-  let h=splitCSV(lines[0]);
-
-  if(!h.length){
-    throw Error(
-      'تعذر قراءة عناوين أعمدة CSV.'
-    )
+  if(value!==''||row.length>0){
+    row.push(value);
+    records.push(row);
   }
 
-  return lines
-    .slice(1)
-    .map(l=>{
+  const nonEmptyRecords=records.filter(record=>
+    record.some(cell=>String(cell).trim()!=='')
+  );
 
-      let v=splitCSV(l);
-      let o={};
+  if(nonEmptyRecords.length<2){
+    throw Error('ملف CSV لا يحتوي على بيانات كافية.');
+  }
 
-      h.forEach((k,i)=>{
-        let key=String(k||`Column_${i+1}`).trim();
+  const headers=nonEmptyRecords[0];
 
-        if(!key){
-          key=`Column_${i+1}`
-        }
+  if(!headers.length){
+    throw Error('تعذر قراءة عناوين أعمدة CSV.');
+  }
 
-        o[key]=v[i]??''
-      });
+  return nonEmptyRecords.slice(1).map(values=>{
 
-      return o
+    const object={};
 
-    })
-    .filter(row=>
-      Object.values(row).some(v=>
-        String(v).trim()!==''
-      )
-    )
+    headers.forEach((header,index)=>{
+
+      let key=String(header??'').trim();
+
+      if(!key){
+        key=`Column_${index+1}`;
+      }
+
+      object[key]=values[index]??'';
+    });
+
+    return object;
+
+  });
 }
 
 
 /* ============================================================
    JSON
    ============================================================ */
+
+
 
 function parseJSON(t){
 
