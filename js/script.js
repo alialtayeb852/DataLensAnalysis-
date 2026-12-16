@@ -279,7 +279,7 @@ function shell(){
 
 function parseCSV(t){
 
-  t=String(t??'').replace(/^\\uFEFF/,'');
+  t=String(t??'').replace(/^\uFEFF/,'');
 
   const records=[];
   let row=[];
@@ -316,7 +316,7 @@ function parseCSV(t){
       row.push(value);
       value='';
       atFieldStart=true;
-    }else if(c==='\\n'||c==='\\r'){
+    }else if(c==='\n'||c==='\r'){
 
       row.push(value);
       records.push(row);
@@ -324,7 +324,7 @@ function parseCSV(t){
       value='';
       atFieldStart=true;
 
-      if(c==='\\r'&&t[i+1]==='\\n')i++;
+      if(c==='\r'&&t[i+1]==='\n')i++;
 
     }else{
       value+=c;
@@ -364,7 +364,7 @@ function parseCSV(t){
       let key=String(header??'').trim();
 
       if(!key){
-        key=`Column_${index+1}`;
+        key='Column_'+(index+1);
       }
 
       object[key]=values[index]??'';
