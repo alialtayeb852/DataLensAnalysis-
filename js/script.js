@@ -88,6 +88,101 @@ function guard(){
   return true
 }
 
+const PASSWORD_ITERATIONS=310000;
+
+function passwordCryptoAvailable(){
+  return Boolean(
+    globalThis.crypto?.subtle&&
+    globalThis.crypto?.getRandomValues&&
+    typeof TextEncoder!=='undefined'&&
+    typeof btoa==='function'&&
+    typeof atob==='function'
+  );
+}
+
+function bytesToBase64(bytes){
+  let binary='';
+  bytes.forEach(byte=>{binary+=String.fromCharCode(byte);});
+  return btoa(binary);
+}
+
+function base64ToBytes(value){
+  return Uint8Array.from(atob(value),char=>char.charCodeAt(0));
+}
+
+async function derivePasswordHash(password,salt,iterations=PASSWORD_ITERATIONS){
+  const key=await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const bits=await crypto.subtle.deriveBits(
+    {name:'PBKDF2',salt,iterations,hash:'SHA-256'},
+    key,
+    256
+  );
+  return new Uint8Array(bits);
+}
+
+async function createPasswordRecord(password){
+  if(!passwordCryptoAvailable()){
+    throw Error('يلزم فتح DataLens عبر اتصال آمن HTTPS أو متصفح يدعم تشفير Web Crypto.');
+  }
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const hash=await derivePasswordHash(password,salt);
+  return {
+    algorithm:'PBKDF2-SHA-256',
+    iterations:PASSWORD_ITERATIONS,
+    salt:bytesToBase64(salt),
+    hash:bytesToBase64(hash)
+  };
+}
+
+async function verifyPassword(password,user){
+  const record=user.passwordHash;
+  if(record?.algorithm==='PBKDF2-SHA-256'){
+    const salt=base64ToBytes(record.salt);
+    const expected=base64ToBytes(record.hash);
+    const actual=await derivePasswordHash(password,salt,record.iterations);
+    if(actual.length!==expected.length)return false;
+    let difference=0;
+    for(let i=0;i<actual.length;i++)difference|=actual[i]^expected[i];
+    return difference===0;
+  }
+
+  // ترقية الحسابات القديمة التي كانت تخزن كلمة المرور كنص واضح.
+  if(typeof user.password==='string'&&user.password===password){
+    const passwordHash=await createPasswordRecord(password);
+    user.passwordHash=passwordHash;
+    delete user.password;
+    const users=read(K.users,[]);
+    const index=users.findIndex(item=>item.id===user.id);
+    if(index>=0){
+      users[index]=user;
+      write(K.users,users);
+    }
+    return true;
+  }
+  return false;
+}
+
+async function migrateLegacyPasswords(){
+  const users=read(K.users,[]);
+  if(!users.some(user=>typeof user.password==='string'&&!user.passwordHash))return;
+  if(!passwordCryptoAvailable()){
+    throw Error('تعذرت ترقية كلمات المرور القديمة: افتح المنصة عبر HTTPS أو متصفح يدعم Web Crypto.');
+  }
+  const upgraded=await Promise.all(users.map(async user=>{
+    if(typeof user.password!=='string'||user.passwordHash)return user;
+    const next={...user,passwordHash:await createPasswordRecord(user.password)};
+    delete next.password;
+    return next;
+  }));
+  write(K.users,upgraded);
+}
+
 function auth(){
 
   if(page()==='register.html'){
@@ -99,7 +194,7 @@ function auth(){
 
     b.type='submit';
 
-    f.addEventListener('submit',e=>{
+    f.addEventListener('submit',async e=>{
       e.preventDefault();
 
       const i=$$('input',f);
@@ -115,6 +210,13 @@ function auth(){
       ){
         return toast(
           'أدخل بيانات صحيحة، وكلمة مرور 4 أحرف على الأقل.',
+          false
+        )
+      }
+
+      if(!passwordCryptoAvailable()){
+        return toast(
+          'يلزم فتح DataLens عبر HTTPS أو متصفح يدعم Web Crypto لإنشاء الحساب بأمان.',
           false
         )
       }
@@ -139,24 +241,33 @@ function auth(){
         )
       }
 
-      users.push({
-        id:Date.now(),
-        fullName:full,
-        username:user,
-        email,
-        password:pass,
-        createdAt:new Date().toISOString()
-      });
+      try{
+        const passwordHash=await createPasswordRecord(pass);
+        users.push({
+          id:Date.now(),
+          fullName:full,
+          username:user,
+          email,
+          passwordHash,
+          createdAt:new Date().toISOString()
+        });
 
-      write(K.users,users);
+        write(K.users,users);
 
-      toast(
-        'تم إنشاء الحساب بنجاح. يمكنك تسجيل الدخول.'
-      );
+        toast(
+          'تم إنشاء الحساب بنجاح. يمكنك تسجيل الدخول.'
+        );
 
-      setTimeout(()=>{
-        location.href='login.html'
-      },700);
+        setTimeout(()=>{
+          location.href='login.html'
+        },700);
+      }catch(error){
+        console.error('DataLens password hashing error:',error);
+        toast(
+          error?.message||'تعذر إنشاء الحساب باستخدام التشفير الآمن.',
+          false
+        );
+      }
     })
   }
 
@@ -169,21 +280,17 @@ function auth(){
 
     b.type='submit';
 
-    f.addEventListener('submit',e=>{
+    f.addEventListener('submit',async e=>{
       e.preventDefault();
 
       const i=$$('input',f);
-
       const u=i[0].value.trim().toLowerCase();
       const p=i[1].value;
 
       const user=read(K.users,[]).find(
         x=>
-          (
-            x.username.toLowerCase()===u||
-            x.email===u
-          )&&
-          x.password===p
+          x.username.toLowerCase()===u||
+          x.email===u
       );
 
       if(!user){
@@ -193,18 +300,33 @@ function auth(){
         )
       }
 
-      write(K.session,{
-        id:user.id,
-        username:user.username,
-        fullName:user.fullName,
-        loginAt:new Date().toISOString()
-      });
+      try{
+        const valid=await verifyPassword(p,user);
+        if(!valid){
+          return toast(
+            'اسم المستخدم أو كلمة المرور غير صحيحة.',
+            false
+          )
+        }
 
-      location.href='overview.html'
+        write(K.session,{
+          id:user.id,
+          username:user.username,
+          fullName:user.fullName,
+          loginAt:new Date().toISOString()
+        });
+
+        location.href='overview.html';
+      }catch(error){
+        console.error('DataLens password verification error:',error);
+        toast(
+          error?.message||'تعذر التحقق من كلمة المرور.',
+          false
+        );
+      }
     })
   }
 }
-
 function shell(){
 
   if(!appPages.includes(page()))return;
@@ -4326,7 +4448,17 @@ function renderContact(){
 
 document.addEventListener(
   'DOMContentLoaded',
-  ()=>{
+  async ()=>{
+
+    try{
+      await migrateLegacyPasswords();
+    }catch(error){
+      console.error('DataLens legacy password migration error:',error);
+      toast(
+        error?.message||'تعذرت ترقية بعض كلمات المرور القديمة.',
+        false
+      );
+    }
 
     if(!guard())return;
 
