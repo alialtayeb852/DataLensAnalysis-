@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DataLens — التصور البياني</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+.chart-builder-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:18px 0}
+.chart-builder-toolbar p{margin:6px 0 0}
+.chart-list{display:grid;grid-template-columns:1fr;gap:18px}
+.chart-item{border:1px solid var(--border,#dce2e6);border-radius:12px;padding:16px;margin:0;box-shadow:none}
+.chart-item-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.chart-item-head h3{margin:0}
+.chart-fields{margin-bottom:12px}
+.chart-actions{display:flex;justify-content:flex-start;margin:10px 0}
+.chart-canvas{display:block;width:100%;height:auto;max-width:100%;border:1px solid #e2e6e8;border-radius:8px;background:#fff}
+.report-chart-grid{display:grid;grid-template-columns:1fr;gap:18px}
+.report-chart-card{break-inside:avoid;border:1px solid #dce2e6;border-radius:10px;padding:12px;margin:12px 0}
+.report-chart-card h4{margin:0 0 8px}
+@media(min-width:900px){.report-chart-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.chart-item{padding:12px}.chart-item-head{align-items:flex-start}}
+</style>
+</head>
+<body>
+<section class="shell">
+<aside class="sidebar">
+<div class="brand"><span class="logo">DL</span><div><b>DataLens</b><small>Analytics Platform</small></div></div>
+<nav><a class="" href="overview.html">نظرة عامة</a>
+<a class="" href="profile.html">توصيف البيانات</a>
+<a class="" href="quality.html">جودة البيانات</a>
+<a class="" href="cleaning.html">تنظيف البيانات</a>
+<a class="" href="statistics.html">الإحصاءات</a>
+<a class="" href="correlation.html">الارتباط</a>
+<a class="active" href="visualization.html">التصور البياني</a>
+<a class="" href="insights.html">الرؤى</a>
+<a class="" href="dashboard.html">لوحة المعلومات</a>
+<a class="" href="datasets.html">مكتبة البيانات</a>
+<a class="" href="report.html">التقرير</a>
+<a class="" href="contact.html">تواصل معنا</a></nav>
+<a class="danger ghost" href="login.html">تسجيل الخروج</a>
+</aside>
+<main class="main">
+<header><div><strong>التصور البياني</strong><small>DataLens Analysis</small></div><div class="header-actions"><a class="ghost" href="login.html">الحساب</a></div></header>
+<div class="content"><div class="card"><h2>إنشاء التصورات البيانية</h2><p class="muted">يمكنك إضافة أي عدد من الرسوم. اختر نوع كل رسم وأعمدته بشكل مستقل من مجموعة البيانات المفتوحة. الرسوم الرقمية تستبعد القيم الفارغة وغير الرقمية.</p><div id="chartBuilder"></div></div></div>
+</main>
+</section>
+<script src="js/script.js"></script>
+</body></html>
