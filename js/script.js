@@ -1281,7 +1281,7 @@ function setupHypothesisTests(rows,numericKeys,ds){
     history=history.filter(x=>!records.some(r=>r.method===x.method));
     const combined=history.concat(records);
     write(K.hypothesis,{datasetId:ds?.id||null,results:combined,updatedAt:new Date().toISOString()});
-    result.innerHTML=records.map(r=>renderOne(r,r.result)).join('')+(errors.length?'<div class="card"><b>تعذر تنفيذ بعض الاختبارات:</b><p>'+errors.map(esc).join('<br>')+'</p></div>':'')+'<p class="muted">تم حفظ '+combined.length+' نتيجة. إعادة تنفيذ اختبار من النوع نفسه تحدّث نتيجته دون حذف بقية الاختبارات.</p>';
+    result.innerHTML=combined.map(r=>r.result?renderOne(r,r.result):'').join('')+(errors.length?'<div class="card"><b>تعذر تنفيذ بعض الاختبارات:</b><p>'+errors.map(esc).join('<br>')+'</p></div>':'')+'<p class="muted">تم حفظ '+combined.length+' نتيجة. إعادة تنفيذ اختبار من النوع نفسه تحدّث نتيجته دون حذف بقية الاختبارات.</p>';
   };
   const saved=read(K.hypothesis,null);
   if(saved?.datasetId===ds?.id){
