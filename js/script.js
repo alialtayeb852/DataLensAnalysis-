@@ -1152,9 +1152,14 @@ function chiSquareIndependence(rows,columnA,columnB,alpha){
 }
 
 function oneWayAnova(groups,alpha){
-  const valid=groups.filter(group=>group.values.length>=2);
-  if(valid.length<2)return {error:'تحليل ANOVA يحتاج مجموعتين على الأقل، وبكل مجموعة قيمتين رقميتين على الأقل.'};
+  // Keep every non-empty group, including groups with a single observation.
+  // A singleton contributes to between-group variation and total N; its
+  // within-group sum of squares is correctly zero.
+  const valid=groups.filter(group=>group.values.length>0);
+  if(valid.length<2)return {error:'تحليل ANOVA يحتاج مجموعتين على الأقل تحتوي كل منهما على مشاهدة رقمية واحدة على الأقل.'};
   const totalN=valid.reduce((sum,group)=>sum+group.values.length,0);
+  const dfBetween=valid.length-1,dfWithin=totalN-valid.length;
+  if(dfWithin<=0)return {error:'لا يمكن حساب ANOVA: يلزم وجود تباين داخل المجموعات ودرجات حرية داخلية موجبة؛ يجب أن تحتوي مجموعة واحدة على الأقل على مشاهدتين.'};
   const overallMean=valid.reduce((sum,group)=>sum+group.values.reduce((s,x)=>s+x,0),0)/totalN;
   let between=0,within=0;
   const summaries=valid.map(group=>{
@@ -1163,7 +1168,6 @@ function oneWayAnova(groups,alpha){
     within+=group.values.reduce((sum,value)=>sum+(value-groupMean)**2,0);
     return {label:group.label,n,mean:groupMean};
   });
-  const dfBetween=valid.length-1,dfWithin=totalN-valid.length;
   const msBetween=between/dfBetween,msWithin=within/dfWithin;
   const F=msWithin===0?(msBetween===0?0:Infinity):msBetween/msWithin;
   const p=F===Infinity?0:regularizedBeta(dfWithin/(dfWithin+dfBetween*F),dfWithin/2,dfBetween/2);
